@@ -1,0 +1,111 @@
+name: mise.lock bump
+
+# Moves mise.lock to the newest tool releases that mise.toml allows and that
+# are outside the cooldown, which Dependabot cannot do. Go gets its own pull
+# request, so a linter bump that fails CI cannot block a Go security fix.
+#
+# Each run rebuilds both branches from main, so to resolve a conflict after
+# merging one of the pull requests, run the workflow again.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  bump:
+    name: Bump ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    # The release environment holds the GitHub App credentials, and its
+    # deployment branch policy limits them to main and release-*.x.
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    # The GitHub App token does the writing.
+    permissions:
+      contents: read
+    strategy:
+      # A dev tool that fails to lock must not cancel the Go bump.
+      fail-fast: false
+      matrix:
+        group: [go, dev-tools]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          github_token: ${{ github.token }}
+          # Apply the project's three-day cooldown to mise itself.
+          minimum_release_age: 3d
+          # Later steps hold write credentials, so this job never runs the
+          # tools it bumps and never restores a cache.
+          install: false
+          cache: false
+      # mise keeps the locked version when the newest one outside the cooldown
+      # is older, so a tool moved past the cooldown by hand is not downgraded.
+      - name: Bump mise.lock
+        id: bump
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          if [[ "$GROUP" == "go" ]]; then
+            tools=(go)
+          else
+            names="$(mise ls --local --json | jq -er 'del(.go) | keys[]')"
+            mapfile -t tools <<< "$names"
+          fi
+          changes="$(mise lock --bump --json "${tools[@]}")"
+
+          # Only propose new versions, not refreshed metadata for current ones.
+          if [[ "$changes" == "[]" ]]; then
+            git checkout -- mise.lock
+          fi
+
+          # release-please hides build commits, so the Go bump is a fix: it
+          # changes the released binaries and needs a release.
+          if [[ "$GROUP" == "go" ]]; then
+            title="fix(deps): bump Go to $(jq -r '.[].new_versions[]' <<< "$changes")"
+          else
+            title="build(deps): bump dev tools"
+          fi
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+
+          versions="$(jq -r '.[] | "- \(.name): \(.old_versions | join(", ")) to \(.new_versions | join(", "))"' <<< "$changes")"
+          echo "${versions:-No new versions}" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Updates \`mise.lock\` to the newest releases outside the three-day cooldown:"
+            echo
+            echo "$versions"
+            echo
+            echo "The \`mise.lock bump\` workflow owns this branch and replaces its commits on each run, so make any fixes in a separate pull request."
+          } > "$RUNNER_TEMP/body.md"
+      - name: Create the App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_PLEASE_GITHUB_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_GITHUB_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # sign-commits makes the commit through the GitHub API, so GitHub signs
+      # it as the App; the organization requires signed commits on every
+      # branch. When mise.lock did not change, this opens nothing, and
+      # delete-branch closes a pull request that main has caught up with.
+      - name: Open, update or close the pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true
+          base: main
+          branch: mise-lock/${{ matrix.group }}
+          delete-branch: true
+          add-paths: mise.lock
+          commit-message: ${{ steps.bump.outputs.title }}
+          title: ${{ steps.bump.outputs.title }}
+          body-path: ${{ runner.temp }}/body.md

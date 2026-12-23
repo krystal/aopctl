@@ -73,8 +73,7 @@ jobs:
     permissions:
       contents: read
     env:
-      # mise.lock records only Go for Windows, so mise run must not install
-      # the other tools.
+      # The tests need only Go, so mise run must not install the other tools.
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
