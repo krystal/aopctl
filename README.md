@@ -707,9 +707,9 @@ need to resume or roll back. `Hostname…` workflows manage per-hostname AOP, an
 Tools and tasks are managed with [mise](https://mise.jdx.dev). To work on
 `aopctl`, clone the repository and run `mise run setup`, which installs the
 tools and the pre-commit hook. `mise.toml` pins each tool to a major version,
-and `mise.lock` pins the exact version and checksum for linux-x64, linux-arm64
-and macos-arm64. mise skips tool releases younger than three days, and CI
-applies the same cooldown to the mise binary.
+and `mise.lock` pins the exact version and checksum for linux-x64, linux-arm64,
+macos-arm64 and windows-x64. mise skips tool releases younger than three days,
+and CI applies the same cooldown to the mise binary.
 
 | Task                       | What it does                                                                     |
 | -------------------------- | -------------------------------------------------------------------------------- |
@@ -744,13 +744,26 @@ check needs the GitHub API and runs only in CI.
 ### Dependency updates
 
 Dependabot updates GitHub Actions and Go modules weekly with a three-day
-cooldown, and `lint:pinact` rejects action pins younger than three days. To
-update tools, run `mise upgrade` (which respects the cooldown), then
-`mise lock --platform linux-x64,linux-arm64,macos-arm64`.
+cooldown, and `lint:pinact` rejects action pins younger than three days.
 
-For an urgent security fix inside the cooldown window, override it for that
-one change, for example `MISE_MINIMUM_RELEASE_AGE=0 mise upgrade <tool>`, and
-say so in the pull request.
+The `mise.lock bump` workflow (`.github/workflows/mise-lock-bump.yml`) updates
+tools weekly with the same cooldown. It opens one pull request for Go, as a
+`fix` so that it leads to a release, and one for all the other tools. It only
+moves versions forward, within the major versions in `mise.toml`. Each run
+rebuilds both pull requests from `main`, so if one conflicts, or to update
+sooner, run it by hand:
+
+```sh
+gh workflow run mise-lock-bump.yml --repo krystal/aopctl --ref main
+```
+
+To update tools in a checkout instead, use mise 2026.11.9 or later, which never
+moves a tool back to an older version. Run `mise lock --bump`, or
+`mise lock --bump <tool>` for one tool, then `mise lock --check` to confirm that
+every platform has a URL and checksum, then `mise install`. For an urgent
+security fix inside the cooldown window, override it for that one change, for
+example `MISE_MINIMUM_RELEASE_AGE=0 mise lock --bump <tool>`, and say so in the
+pull request.
 
 ### Releases
 
@@ -799,8 +812,9 @@ never get them.
 
 The Release Please job runs in the `release` environment and authenticates as
 a GitHub App, so its release pull requests trigger CI. It also starts the
-Release workflow as the App. Releases depend on this repository
-configuration, which only maintainers can change:
+Release workflow as the App. The `mise.lock bump` workflow uses the same
+environment and App to open its pull requests. Releases depend on this
+repository configuration, which only maintainers can change:
 
 - a GitHub App installed on this repository with read and write access to
   actions, contents, issues and pull requests;
