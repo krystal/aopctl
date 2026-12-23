@@ -757,8 +757,10 @@ sooner, run it by hand:
 gh workflow run mise-lock-bump.yml --repo krystal/aopctl --ref main
 ```
 
-To update tools in a checkout instead, run `mise lock --bump`, or
-`mise lock --bump <tool>` for one tool, then `mise install`. For an urgent
+To update tools in a checkout instead, use mise 2026.11.9 or later, which never
+moves a tool back to an older version. Run `mise lock --bump`, or
+`mise lock --bump <tool>` for one tool, then `mise lock --check` to confirm that
+every platform has a URL and checksum, then `mise install`. For an urgent
 security fix inside the cooldown window, override it for that one change, for
 example `MISE_MINIMUM_RELEASE_AGE=0 mise lock --bump <tool>`, and say so in the
 pull request.

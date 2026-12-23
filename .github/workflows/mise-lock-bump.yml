@@ -35,6 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Re-running an old run would otherwise check out its old commit.
+          ref: main
           persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
@@ -61,6 +63,9 @@ jobs:
             mapfile -t tools <<< "$names"
           fi
           changes="$(mise lock --bump --json "${tools[@]}")"
+          # mise can bump a tool without its URLs and checksums when a release
+          # lookup fails, so check that every platform still has them.
+          mise lock --check "${tools[@]}"
 
           # Only propose new versions, not refreshed metadata for current ones.
           if [[ "$changes" == "[]" ]]; then
