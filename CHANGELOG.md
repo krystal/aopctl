@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.4](https://github.com/krystal/aopctl/compare/v0.1.3...v0.1.4) (2026-12-24)
+
+
+### Features
+
+* publish a JSON schema for the config file ([#17](https://github.com/krystal/aopctl/issues/17)) ([4ae69ae](https://github.com/krystal/aopctl/commit/4ae69ae0adc314c6ccf6f59f427e63438384ddc1))
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.27.5 ([#25](https://github.com/krystal/aopctl/issues/25)) ([3aacb45](https://github.com/krystal/aopctl/commit/3aacb45d1f00ba5c583b96d75b0132d433dc92a2))
+
 ## [0.1.3](https://github.com/krystal/aopctl/compare/v0.1.2...v0.1.3) (2026-10-26)
 
 
