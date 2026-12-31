@@ -38,7 +38,7 @@ jobs:
           # Re-running an old run would otherwise check out its old commit.
           ref: main
           persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           github_token: ${{ github.token }}
           # Apply the project's three-day cooldown to mise itself.
@@ -103,7 +103,7 @@ jobs:
       # branch. When mise.lock did not change, this opens nothing, and
       # delete-branch closes a pull request that main has caught up with.
       - name: Open, update or close the pull request
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           token: ${{ steps.app-token.outputs.token }}
           sign-commits: true
